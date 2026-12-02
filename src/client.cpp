@@ -204,6 +204,18 @@ http_request::~http_request() {
 http_client::http_client() : m_running(true) {
   curl_global_init(CURL_GLOBAL_ALL);
 
+  recreate(true);
+}
+
+void http_client::recreate(const bool full) {
+  std::lock_guard guard{m_queued_requests_mutex};
+
+  if (m_client != nullptr) {
+    curl_multi_cleanup(m_client);
+
+    m_client = nullptr;
+  }
+
   if ((m_client = curl_multi_init()) == nullptr) {
     throw std::bad_alloc{};
   }
@@ -211,13 +223,48 @@ http_client::http_client() : m_running(true) {
   topgg::exception::assert_curlm(
       curl_multi_setopt(m_client, CURLMOPT_PIPELINING, CURLPIPE_MULTIPLEX));
 
-  m_event_loop_thread = std::thread([this]() { event_loop(); });
+  if (full) {
+    m_event_loop_thread = std::thread([this]() { event_loop(); });
+  }
+}
+
+bool http_client::try_restart(const CURLMcode code) {
+  auto handles{curl_multi_get_handles(m_client)};
+
+  if (handles != nullptr) {
+    for (size_t i{}; handles[i] != nullptr; ++i) {
+      http_request* request{nullptr};
+
+      if (curl_easy_getinfo(handles[i], CURLINFO_PRIVATE, &request) ==
+              CURLE_OK &&
+          request != nullptr) {
+        m_callback_thread_pool.detach_task([request, code]() {
+          request->dispatch_variant(topgg::request_exception::curlm(code));
+
+          delete request;
+        });
+
+        curl_multi_remove_handle(m_client, handles[i]);
+      }
+    }
+
+    curl_free(handles);
+  }
+
+  try {
+    recreate();
+  } catch (const std::exception&) {
+    return false;
+  }
+
+  return true;
 }
 
 void http_client::event_loop() {
   int still_running{};
   int remaining_messages{};
   CURLMsg* message{nullptr};
+  auto code{CURLM_OK};
 
 HTTP_CLIENT_EVENT_LOOP:
   m_queued_requests_mutex.lock();
@@ -225,46 +272,62 @@ HTTP_CLIENT_EVENT_LOOP:
   while (!m_queued_requests.empty()) {
     auto request{m_queued_requests.front()};
 
-    curl_multi_add_handle(m_client, request->m_curl);
+    if ((code = curl_multi_add_handle(m_client, request->m_curl)) != CURLM_OK) {
+      m_callback_thread_pool.detach_task([request, code]() {
+        request->dispatch_variant(topgg::request_exception::curlm(code));
+
+        delete request;
+      });
+    }
 
     m_queued_requests.pop_back();
   }
 
   m_queued_requests_mutex.unlock();
 
-  curl_multi_perform(m_client, &still_running);
+  if ((code = curl_multi_perform(m_client, &still_running)) == CURLM_OK) {
+    while ((message = curl_multi_info_read(m_client, &remaining_messages)) !=
+           nullptr) {
+      if (message->msg == CURLMSG_DONE) {
+        http_request* request{nullptr};
 
-  while ((message = curl_multi_info_read(m_client, &remaining_messages)) !=
-         nullptr) {
-    if (message->msg == CURLMSG_DONE) {
-      http_request* request{nullptr};
+        if (curl_easy_getinfo(message->easy_handle, CURLINFO_PRIVATE,
+                              &request) == CURLE_OK &&
+            request != nullptr) {
+          if (message->data.result != CURLE_OK) {
+            m_callback_thread_pool.detach_task(
+                [request, code = message->data.result]() {
+                  request->dispatch_variant(topgg::request_exception::curle(
+                      code, request->m_curl_error_details));
 
-      if (curl_easy_getinfo(message->easy_handle, CURLINFO_PRIVATE, &request) ==
-              CURLE_OK &&
-          request != nullptr) {
-        if (message->data.result != CURLE_OK) {
-          m_callback_thread_pool.detach_task(
-              [request, code = message->data.result]() {
-                request->dispatch_variant(topgg::request_exception::curle(
-                    code, request->m_curl_error_details));
+                  delete request;
+                });
+          } else {
+            m_callback_thread_pool.detach_task([request]() {
+              request->dispatch();
 
-                delete request;
-              });
-        } else {
-          m_callback_thread_pool.detach_task([request]() {
-            request->dispatch();
-
-            delete request;
-          });
+              delete request;
+            });
+          }
         }
-      }
 
-      curl_multi_remove_handle(m_client, message->easy_handle);
+        curl_multi_remove_handle(m_client, message->easy_handle);
+      }
     }
+  } else if (!try_restart(code)) {
+    m_running.store(false, std::memory_order_relaxed);
+
+    return;
   }
 
   if (m_running.load(std::memory_order_relaxed) || still_running > 0) {
-    curl_multi_poll(m_client, nullptr, 0, 5000, nullptr);
+    if ((code = curl_multi_poll(m_client, nullptr, 0, 5000, nullptr)) !=
+            CURLM_OK &&
+        !try_restart(code)) {
+      m_running.store(false, std::memory_order_relaxed);
+
+      return;
+    }
 
     goto HTTP_CLIENT_EVENT_LOOP;
   }
@@ -289,19 +352,32 @@ HTTP_CLIENT_EVENT_LOOP:
 }
 
 void http_client::submit(http_request* request) {
-  m_queued_requests_mutex.lock();
-  m_queued_requests.push_back(request);
-  m_queued_requests_mutex.unlock();
+  if (!m_running.load(std::memory_order_relaxed)) {
+    recreate(true);
+  }
 
-  topgg::exception::assert_curlm(curl_multi_wakeup(m_client));
+  std::lock_guard guard{m_queued_requests_mutex};
+
+  m_queued_requests.push_back(request);
+
+  const auto code{curl_multi_wakeup(m_client)};
+
+  if (code != CURLM_OK) {
+    m_queued_requests.pop_back();
+
+    throw topgg::exception::curlm(code);
+  }
 }
 
 void http_client::safe_submit(http_request* request) {
   try {
     submit(request);
   } catch (const topgg::exception& error) {
-    m_callback_thread_pool.detach_task(
-        [request, error]() { request->dispatch_variant(error); });
+    m_callback_thread_pool.detach_task([request, error]() {
+      request->dispatch_variant(error);
+
+      delete request;
+    });
   }
 }
 
@@ -335,6 +411,8 @@ void base_client::fetch_json(http_request* request) {
           request->set_token(m_provider->get_token());
 
           m_provider->get_http()->submit(request);
+
+          return;
         } catch (const topgg::request_exception& error) {
           request->dispatch_variant(error);
         } catch (const topgg::exception& error) {
@@ -342,6 +420,8 @@ void base_client::fetch_json(http_request* request) {
         } catch (const nlohmann::json::exception& error) {
           request->dispatch_variant(error);
         }
+
+        delete request;
       });
 }
 

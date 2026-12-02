@@ -123,6 +123,10 @@ class http_client {
 
   http_client();
 
+  void recreate(const bool full = false);
+
+  bool try_restart(const CURLMcode code);
+
   void event_loop();
 
   void submit(http_request* request);

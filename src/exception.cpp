@@ -18,6 +18,10 @@ exception exception::curle(const CURLcode code, char* details) {
   return {full_message};
 }
 
+exception exception::curlm(const CURLMcode code) {
+  return {std::string{"curl multi error: "} + std::to_string(code)};
+}
+
 void exception::assert_curle(const CURLcode code, char* details) {
   if (code != CURLE_OK) {
     throw exception::curle(code, details);
@@ -26,7 +30,7 @@ void exception::assert_curle(const CURLcode code, char* details) {
 
 void exception::assert_curlm(const CURLMcode code) {
   if (code != CURLM_OK) {
-    throw exception{std::string{"curl multi error: "} + std::to_string(code)};
+    throw exception::curlm(code);
   }
 }
 

@@ -18,6 +18,8 @@ class exception : public std::runtime_error {
 
   static exception curle(const CURLcode code, char* details);
 
+  static exception curlm(const CURLMcode code);
+
   static void assert_curle(const CURLcode code, char* details);
 
   static void assert_curlm(const CURLMcode code);
