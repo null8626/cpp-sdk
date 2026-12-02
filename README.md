@@ -22,10 +22,14 @@ $ git submodule update --init --recursive
 
 The SDK's CMake options is as follows:
 
-| Option name                       | Description                                           | Default  |
-| --------------------------------- | ----------------------------------------------------- | -------- |
-| `CMAKE_BUILD_TYPE`                | The output build type.                                | *empty*  |
-| `BUILD_SHARED_LIBS`               | Build shared libraries.                               | `ON`     |
+| Option name                       | Description                                                          | Default                                       |
+| --------------------------------- | -------------------------------------------------------------------- | --------------------------------------------- |
+| `CMAKE_BUILD_TYPE`                | The output build type.                                               | *empty*                                       |
+| `BUILD_SHARED_LIBS`               | Build shared libraries.                                              | `ON`                                          |
+| `TOPGG_BASE_URL`                  | The Top.gg API base URL to use.                                      | `https://top.gg/api/v1`                       |
+| `CURL_INCLUDE_DIR`                | libcurl's include directory.                                         | *based on `find_path(... openssl/ssl.h ...)`* |
+| `OPENSSL_INCLUDE_DIR`             | OpenSSL's include directory.                                         | *based on `find_package(CURL ...)`*           |
+| `GTEST_INCLUDE_DIR`               | GTest's include directory. Unused outside of the `tests/` directory. | *based on `find_package(GTest ...)`*          |
 ### Linux (Ubuntu or Debian)
 
 ```sh
@@ -67,6 +71,8 @@ $ cmake --build build --config Release
 
 #include <iostream>
 
+#define LOREM_IPSUM "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum"
+
 
 int main() {
   try {
@@ -100,7 +106,7 @@ int main() {
 
     dbl.get_votes(time(nullptr) - 3600, [](const topgg::paginated_result<topgg::vote>& result) {
       try {
-        const auto& votes{result.get()};
+        const auto& [votes, cursor]{result.get()};
 
         for (const auto& vote: votes) {
           std::cout << "user_id: " << vote.user_id << std::endl;
@@ -114,7 +120,7 @@ int main() {
       }
     });
 
-    dbl.post_announcement("My project announcement", "Lorem ipsum...", topgg::announcement_category::ac_announcement, [](const topgg::empty_result& result) {
+    dbl.post_announcement("My project announcement", LOREM_IPSUM, topgg::announcement_category::ac_announcement, [](const topgg::empty_result& result) {
       try {
         result.check();
       } catch (const std::exception& error) {
@@ -149,8 +155,8 @@ int main() {
 
     topgg::locale_map page_content{};
 
-    page_content.set(topgg::locale::l_english, "hello this is a page content");
-    page_content.set(topgg::locale::l_german, "hallo dies ist ein seiteninhalt");
+    page_content.set(topgg::locale::l_english, LOREM_IPSUM);
+    page_content.set(topgg::locale::l_german, LOREM_IPSUM);
 
     dbl.edit_project(headline, page_content, [](const topgg::empty_result& result) {
       try {

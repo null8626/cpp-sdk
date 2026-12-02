@@ -1,0 +1,6 @@
+#pragma once
+
+namespace topgg::tests {
+  constexpr const char CERT_PEM[]{R"(@TOPGG_TEST_CERT_PEM_CONTENT@)"};
+  constexpr const char KEY_PEM[]{R"(@TOPGG_TEST_KEY_PEM_CONTENT@)"};
+};

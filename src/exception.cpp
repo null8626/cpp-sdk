@@ -4,19 +4,23 @@
 using topgg::exception;
 using topgg::request_exception;
 
+exception exception::curle(const CURLcode code, char* details) {
+  const auto brief_message{curl_easy_strerror(code)};
+  auto full_message{std::string{"curl easy error: "} +
+                    std::string{brief_message}};
+
+  if (details[0] != 0) {
+    full_message.append(" (");
+    full_message.append(details);
+    full_message.append(")");
+  }
+
+  return {full_message};
+}
+
 void exception::assert_curle(const CURLcode code, char* details) {
   if (code != CURLE_OK) {
-    const auto brief_message{curl_easy_strerror(code)};
-    auto full_message{std::string{"curl easy error: "} +
-                      std::string{brief_message}};
-
-    if (details[0] != 0) {
-      full_message.append(" (");
-      full_message.append(details);
-      full_message.append(")");
-    }
-
-    throw exception{full_message};
+    throw exception::curle(code, details);
   }
 }
 

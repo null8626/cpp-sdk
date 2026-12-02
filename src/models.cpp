@@ -244,8 +244,11 @@ topgg::webhooks::vote_create::vote_create(const nlohmann::json& j)
       j["created_at"].template get<std::string>().substr(0, 19));
   expires_at = topgg::_from_time_string(
       j["expires_at"].template get<std::string>().substr(0, 19));
-  query =
-      j["query"].template get<std::unordered_map<std::string, std::string>>();
+
+  if (j.contains("query")) {
+    query =
+        j["query"].template get<std::unordered_map<std::string, std::string>>();
+  }
 }
 
 topgg::webhooks::test::test(const nlohmann::json& j)

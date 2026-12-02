@@ -32,8 +32,6 @@ class project {
   project(const nlohmann::json& j);
 
  public:
-  project() = delete;
-
   /**
    * @brief The project's Top.gg ID.
    *
@@ -76,8 +74,6 @@ class user {
   user(const nlohmann::json& j);
 
  public:
-  user() = delete;
-
   /**
    * @brief The user's Top.gg ID.
    *
@@ -122,8 +118,6 @@ class vote_create {
   vote_create(const nlohmann::json& j);
 
  public:
-  vote_create() = delete;
-
   /**
    * @brief The vote's Top.gg ID.
    *
@@ -197,8 +191,6 @@ class test {
   test(const nlohmann::json& j);
 
  public:
-  test() = delete;
-
   /**
    * @brief The tested project.
    *
@@ -226,8 +218,6 @@ class integration_create {
   integration_create(const nlohmann::json& j);
 
  public:
-  integration_create() = delete;
-
   /**
    * @brief The connection's Top.gg ID. Store this to track and delete
    * connections.
@@ -271,8 +261,6 @@ class integration_delete {
   integration_delete(const nlohmann::json& j);
 
  public:
-  integration_delete() = delete;
-
   /**
    * @brief The connection's Top.gg ID.
    *

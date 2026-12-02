@@ -16,6 +16,8 @@ class exception : public std::runtime_error {
 
   inline exception(const std::string& message) : std::runtime_error(message) {}
 
+  static exception curle(const CURLcode code, char* details);
+
   static void assert_curle(const CURLcode code, char* details);
 
   static void assert_curlm(const CURLMcode code);
@@ -23,8 +25,6 @@ class exception : public std::runtime_error {
   static exception ssl(const std::string& message);
 
  public:
-  exception() = delete;
-
   friend time_t _from_time_string(const std::string& timestamp);
   friend std::string _random_string();
   friend webhooks::payload webhooks::parse(const std::string& body);
@@ -83,8 +83,6 @@ class request_exception : public exception {
    * @since 2.0.0
    */
   std::optional<std::string> code{};
-
-  request_exception() = delete;
 
   friend class base_client;  // OK
   friend class base_application_client;

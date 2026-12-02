@@ -1,3 +1,6 @@
 docs/icon.png binary
-include/nlohmann/json.hpp linguist-vendored=true
 include/BS_thread_pool.hpp linguist-vendored=true
+include/nlohmann/json.hpp linguist-vendored=true
+tests/include/httplib.h linguist-vendored=true
+tests/include/topgg_tests/certs.h.in linguist-vendored=true
+tests/include/topgg_tests/mocks.h.in linguist-vendored=true

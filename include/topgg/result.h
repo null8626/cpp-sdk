@@ -18,7 +18,19 @@ class result {
   inline result(const T2& data) : m_variant(std::in_place_type<T2>, data) {}
 
  public:
-  result() = delete;
+  inline result(const result& other) : m_variant(other.m_variant) {}
+
+  inline result(result&& other) : m_variant(std::move(other.m_variant)) {}
+
+  inline result& operator=(const result& other) {
+    m_variant = other.m_variant;
+    return *this;
+  }
+
+  inline result& operator=(result&& other) {
+    m_variant = std::move(other.m_variant);
+    return *this;
+  }
 
   /**
    * @brief Retrieves the contained data with error checking.
@@ -84,9 +96,6 @@ class paginated_result
     : private result<std::pair<std::vector<T>, std::string>> {
   using base_result = result<std::pair<std::vector<T>, std::string>>;
 
-  template <class T2>
-  inline paginated_result(const T2& data) : base_result(data) {}
-
   static inline paginated_result<T> from_array(const char* key,
                                                const nlohmann::json& j) {
     std::vector<T> data{};
@@ -104,18 +113,10 @@ class paginated_result
     return std::make_pair(data, cursor);
   }
 
-  static inline constexpr std::pair<std::vector<T>, std::string> empty() {
-    return std::make_pair(std::vector<T>{}, std::string{});
-  }
-
-  inline std::string cursor() const {
-    return std::get<std::pair<std::vector<T>, std::string>>(this->m_variant)
-        .second;
-  }
+  template <class T2>
+  inline paginated_result(const T2& data) : base_result(data) {}
 
  public:
-  paginated_result() = delete;
-
   /**
    * @brief Whether this is the last page.
    *
@@ -130,15 +131,17 @@ class paginated_result
   }
 
   /**
-   * @brief Retrieves the contained data with error checking.
+   * @brief Retrieves the contained data and cursor with error checking.
    *
-   * @return std::vector<T> The contained data.
+   * @return std::vector<T> The contained data and cursor.
    * @throw topgg::exception A general Top.gg exception has occurred.
    * @throw topgg::request_exception An HTTP request exception has occurred.
    * @throw nlohmann::json::exception Unable to parse JSON.
    * @since 2.0.0
    */
-  inline const std::vector<T>& get() const { return base_result::get().first; }
+  inline const std::pair<std::vector<T>, std::string>& get() const {
+    return base_result::get();
+  }
 
   friend class base_client;
   friend class http_client;

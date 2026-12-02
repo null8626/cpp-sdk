@@ -3,9 +3,13 @@
 
 #include <charconv>
 
-#define TOPGG_HTTP_REQUEST_ASSERT(stmt) \
-  topgg::exception::assert_curle(stmt, m_curl_error_details)
-#define TOPGG_HTTP_CLIENT_ASSERT(stmt) topgg::exception::assert_curlm(stmt)
+#ifdef _WIN32
+#define _TOPGG_CASE_INSENSITIVE_STARTS_WITH(string, prefix) \
+  (_strnicmp(string, prefix, sizeof(prefix) - 1) == 0)
+#else
+#define _TOPGG_CASE_INSENSITIVE_STARTS_WITH(string, prefix) \
+  (strncasecmp(string, prefix, sizeof(prefix) - 1) == 0)
+#endif
 
 using topgg::base_application_client;
 using topgg::base_client;
@@ -20,9 +24,11 @@ using topgg::oauth2_session;
 using topgg::oauth2_url;
 using topgg::project_client;
 
-http_request::http_request(const char* method, const std::string& path,
+static char g_sha256[]{"SHA256"};
+
+http_request::http_request(const std::string& path,
                            const http_request::callback& callback,
-                           const char* content_type, const std::string& body)
+                           const std::string& body)
     : m_curl(curl_easy_init()),
       m_url(TOPGG_BASE_URL + path),
       m_callback(callback),
@@ -35,64 +41,85 @@ http_request::http_request(const char* method, const std::string& path,
 
   curl_easy_setopt(m_curl, CURLOPT_ERRORBUFFER,
                    reinterpret_cast<void*>(m_curl_error_details));
+}
 
-  auto shared_this{
-      new std::shared_ptr<http_request>{std::move(shared_from_this())}};
+http_request* http_request::create(const char* method, const std::string& path,
+                                   const http_request::callback& callback,
+                                   const char* content_type,
+                                   const std::string& body) {
+  auto r{new http_request{path, callback, body}};
 
   try {
-    TOPGG_HTTP_REQUEST_ASSERT(
-        curl_easy_setopt(m_curl, CURLOPT_URL, m_url.c_str()));
-    TOPGG_HTTP_REQUEST_ASSERT(
-        curl_easy_setopt(m_curl, CURLOPT_CUSTOMREQUEST, method));
-    TOPGG_HTTP_REQUEST_ASSERT(
-        curl_easy_setopt(m_curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2TLS));
-    TOPGG_HTTP_REQUEST_ASSERT(curl_easy_setopt(m_curl, CURLOPT_PIPEWAIT, 1L));
-    TOPGG_HTTP_REQUEST_ASSERT(curl_easy_setopt(m_curl, CURLOPT_NOSIGNAL, 1L));
-    TOPGG_HTTP_REQUEST_ASSERT(curl_easy_setopt(
-        m_curl, CURLOPT_HEADERFUNCTION, http_request::write_response_headers));
-    TOPGG_HTTP_REQUEST_ASSERT(curl_easy_setopt(
-        m_curl, CURLOPT_HEADERDATA, reinterpret_cast<void*>(shared_this)));
-    TOPGG_HTTP_REQUEST_ASSERT(curl_easy_setopt(
-        m_curl, CURLOPT_WRITEFUNCTION, http_request::write_response_body));
-    TOPGG_HTTP_REQUEST_ASSERT(curl_easy_setopt(
-        m_curl, CURLOPT_WRITEDATA, reinterpret_cast<void*>(shared_this)));
-    TOPGG_HTTP_REQUEST_ASSERT(curl_easy_setopt(
-        m_curl, CURLOPT_PRIVATE, reinterpret_cast<void*>(shared_this)));
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_URL, r->m_url.c_str()),
+        r->m_curl_error_details);
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_CUSTOMREQUEST, method),
+        r->m_curl_error_details);
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_HTTP_VERSION,
+                         CURL_HTTP_VERSION_1_1),
+        r->m_curl_error_details);
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_PIPEWAIT, 1L),
+        r->m_curl_error_details);
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_NOSIGNAL, 1L),
+        r->m_curl_error_details);
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_HEADERFUNCTION,
+                         http_request::write_response_headers),
+        r->m_curl_error_details);
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_HEADERDATA,
+                         reinterpret_cast<void*>(r)),
+        r->m_curl_error_details);
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_WRITEFUNCTION,
+                         http_request::write_response_body),
+        r->m_curl_error_details);
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_WRITEDATA,
+                         reinterpret_cast<void*>(r)),
+        r->m_curl_error_details);
+    topgg::exception::assert_curle(curl_easy_setopt(r->m_curl, CURLOPT_PRIVATE,
+                                                    reinterpret_cast<void*>(r)),
+                                   r->m_curl_error_details);
+#ifdef TOPGG_TEST
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_SSL_VERIFYPEER, 0L),
+        r->m_curl_error_details);
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_SSL_VERIFYHOST, 0L),
+        r->m_curl_error_details);
+#endif
 
-    m_headers = curl_slist_append(m_headers, content_type);
-    m_headers =
-        curl_slist_append(m_headers,
+    r->m_headers = curl_slist_append(r->m_headers, content_type);
+    r->m_headers =
+        curl_slist_append(r->m_headers,
                           "User-Agent: topgg-cpp-sdk "
                           "(https://github.com/top-gg-community/cpp-sdk) "
-                          "C++/");  // TODO: add version here
+                          "C++/" TOPGG_VERSION_STRING);
 
-    TOPGG_HTTP_REQUEST_ASSERT(
-        curl_easy_setopt(m_curl, CURLOPT_HTTPHEADER, m_headers));
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_HTTPHEADER, r->m_headers),
+        r->m_curl_error_details);
 
-    TOPGG_HTTP_REQUEST_ASSERT(
-        curl_easy_setopt(m_curl, CURLOPT_POSTFIELDS, m_request_body.c_str()));
-    TOPGG_HTTP_REQUEST_ASSERT(
-        curl_easy_setopt(m_curl, CURLOPT_POSTFIELDSIZE,
-                         static_cast<long>(m_request_body.size())));
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_POSTFIELDS,
+                         r->m_request_body.c_str()),
+        r->m_curl_error_details);
+    topgg::exception::assert_curle(
+        curl_easy_setopt(r->m_curl, CURLOPT_POSTFIELDSIZE,
+                         static_cast<long>(r->m_request_body.size())),
+        r->m_curl_error_details);
   } catch (const topgg::exception& error) {
-    delete shared_this;
-
-    unref();
+    delete r;
 
     throw error;
   }
-}
 
-void http_request::unref() {
-  std::shared_ptr<http_request>* stored_shared_this{nullptr};
-
-  if (curl_easy_getinfo(m_curl, CURLINFO_PRIVATE, &stored_shared_this) ==
-          CURLE_OK &&
-      stored_shared_this != nullptr) {
-    delete stored_shared_this;
-
-    curl_easy_setopt(m_curl, CURLOPT_PRIVATE, nullptr);
-  }
+  return r;
 }
 
 void http_request::set_token(const std::string& token) {
@@ -104,7 +131,7 @@ void http_request::set_token(const std::string& token) {
 size_t http_request::write_response_headers(char* ptr, size_t size,
                                             size_t nmemb, void* userdata) {
   const auto total_size{size * nmemb};
-  auto self{reinterpret_cast<std::shared_ptr<http_request>*>(userdata)};
+  auto self{reinterpret_cast<http_request*>(userdata)};
 
   std::string_view line{ptr, total_size};
 
@@ -116,22 +143,22 @@ size_t http_request::write_response_headers(char* ptr, size_t size,
 
   const auto trimmed_total_size{line.size()};
 
-  if (trimmed_total_size >= 10 && line.compare(0, 7, "HTTP/2 ") == 0) {
+  if (trimmed_total_size >= 12 && line.compare(0, 9, "HTTP/1.1 ") == 0) {
     uint32_t status{};
 
-    auto [_, error]{std::from_chars(line.data() + 7,
+    auto [_, error]{std::from_chars(line.data() + 9,
                                     line.data() + trimmed_total_size, status)};
 
-    (*self)->m_response_status = error == std::errc() ? status : 500;
-  } else if (trimmed_total_size > 13 &&
-             line.compare(0, 13, "retry-after: ") == 0) {
+    self->m_response_status = error == std::errc() ? status : 500;
+  } else if (trimmed_total_size > 13 && _TOPGG_CASE_INSENSITIVE_STARTS_WITH(
+                                            line.data(), "retry-after: ")) {
     uint32_t retry_after{};
 
     auto [_, error]{std::from_chars(
         line.data() + 13, line.data() + trimmed_total_size, retry_after)};
 
     if (error == std::errc()) {
-      (*self)->m_retry_after = retry_after;
+      self->m_retry_after = retry_after;
     }
   }
 
@@ -142,8 +169,8 @@ size_t http_request::write_response_body(char* ptr, size_t size, size_t nmemb,
                                          void* userdata) {
   const auto total_size{size * nmemb};
 
-  (*reinterpret_cast<std::shared_ptr<http_request>*>(userdata))
-      ->m_response_body.append(ptr, total_size);
+  reinterpret_cast<http_request*>(userdata)->m_response_body.append(ptr,
+                                                                    total_size);
 
   return total_size;
 }
@@ -161,6 +188,13 @@ http_request::~http_request() {
   }
 
   if (m_curl != nullptr) {
+    http_request* r{nullptr};
+
+    if (curl_easy_getinfo(m_curl, CURLINFO_PRIVATE, &r) == CURLE_OK &&
+        r != nullptr) {
+      curl_easy_setopt(m_curl, CURLOPT_PRIVATE, nullptr);
+    }
+
     curl_easy_cleanup(m_curl);
 
     m_curl = nullptr;
@@ -174,7 +208,7 @@ http_client::http_client() : m_running(true) {
     throw std::bad_alloc{};
   }
 
-  TOPGG_HTTP_CLIENT_ASSERT(
+  topgg::exception::assert_curlm(
       curl_multi_setopt(m_client, CURLMOPT_PIPELINING, CURLPIPE_MULTIPLEX));
 
   m_event_loop_thread = std::thread([this]() { event_loop(); });
@@ -193,7 +227,6 @@ HTTP_CLIENT_EVENT_LOOP:
 
     curl_multi_add_handle(m_client, request->m_curl);
 
-    m_pending_requests.push_back(request);
     m_queued_requests.pop_back();
   }
 
@@ -204,29 +237,29 @@ HTTP_CLIENT_EVENT_LOOP:
   while ((message = curl_multi_info_read(m_client, &remaining_messages)) !=
          nullptr) {
     if (message->msg == CURLMSG_DONE) {
-      std::shared_ptr<http_request>* request{nullptr};
-      auto request_curl{(*request)->m_curl};
+      http_request* request{nullptr};
 
       if (curl_easy_getinfo(message->easy_handle, CURLINFO_PRIVATE, &request) ==
               CURLE_OK &&
           request != nullptr) {
-        m_callback_thread_pool.detach_task(
-            [request = std::shared_ptr{*request}]() { request->dispatch(); });
+        if (message->data.result != CURLE_OK) {
+          m_callback_thread_pool.detach_task(
+              [request, code = message->data.result]() {
+                request->dispatch_variant(topgg::request_exception::curle(
+                    code, request->m_curl_error_details));
+
+                delete request;
+              });
+        } else {
+          m_callback_thread_pool.detach_task([request]() {
+            request->dispatch();
+
+            delete request;
+          });
+        }
       }
 
       curl_multi_remove_handle(m_client, message->easy_handle);
-
-      (*request).get()->unref();
-
-      auto request_pos{std::find_if(
-          m_pending_requests.begin(), m_pending_requests.end(),
-          [request_curl](const std::shared_ptr<http_request>& pending_request) {
-            return pending_request->m_curl == request_curl;
-          })};
-
-      if (request_pos != m_pending_requests.end()) {
-        m_pending_requests.erase(request_pos);
-      }
     }
   }
 
@@ -235,17 +268,35 @@ HTTP_CLIENT_EVENT_LOOP:
 
     goto HTTP_CLIENT_EVENT_LOOP;
   }
+
+  auto stragglers{curl_multi_get_handles(m_client)};
+
+  if (stragglers != nullptr) {
+    for (size_t i{}; stragglers[i] != nullptr; ++i) {
+      http_request* request{nullptr};
+
+      if (curl_easy_getinfo(stragglers[i], CURLINFO_PRIVATE, &request) ==
+              CURLE_OK &&
+          request != nullptr) {
+        curl_multi_remove_handle(m_client, stragglers[i]);
+
+        delete request;
+      }
+    }
+
+    curl_free(stragglers);
+  }
 }
 
-void http_client::submit(const std::shared_ptr<http_request>& request) {
+void http_client::submit(http_request* request) {
   m_queued_requests_mutex.lock();
   m_queued_requests.push_back(request);
   m_queued_requests_mutex.unlock();
 
-  TOPGG_HTTP_CLIENT_ASSERT(curl_multi_wakeup(m_client));
+  topgg::exception::assert_curlm(curl_multi_wakeup(m_client));
 }
 
-void http_client::safe_submit(const std::shared_ptr<http_request>& request) {
+void http_client::safe_submit(http_request* request) {
   try {
     submit(request);
   } catch (const topgg::exception& error) {
@@ -265,11 +316,6 @@ http_client::~http_client() {
     }
 
     curl_multi_cleanup(m_client);
-
-    for (auto& request : m_pending_requests) {
-      request->unref();
-    }
-
     curl_global_cleanup();
 
     m_client = nullptr;
@@ -281,7 +327,7 @@ void direct_http_provider::ensure_session(
   m_http.dispatch<std::monostate>(callback_, std::monostate{});
 }
 
-void base_client::fetch_json(const std::shared_ptr<http_request>& request) {
+void base_client::fetch_json(http_request* request) {
   m_provider->ensure_session(
       [this, request](const topgg::empty_result& result) {
         try {
@@ -302,7 +348,7 @@ void base_client::fetch_json(const std::shared_ptr<http_request>& request) {
 void base_client::fetch_empty(const char* method, const std::string& path,
                               const topgg::empty_callback& callback,
                               const std::string& body) {
-  fetch_json(std::shared_ptr<http_request>{new http_request{
+  fetch_json(http_request::create(
       method, path,
       [callback](const topgg::http_response_variant& response_variant) {
         _TOPGG_UNWRAP_VARIANT(callback, response_variant, {
@@ -319,7 +365,7 @@ void base_client::fetch_empty(const char* method, const std::string& path,
           }
         });
       },
-      TOPGG_CT_APPLICATION_JSON, body}});
+      TOPGG_CT_APPLICATION_JSON, body));
 }
 
 void project_client::get_project(
@@ -417,9 +463,10 @@ void project_client::get_votes(
 }
 
 void project_client::get_votes(
-    const topgg::paginated_result<topgg::vote>& cursor,
+    const std::string& cursor,
     const topgg::paginated_callback<topgg::vote>& callback) {
-  fetch_paginated(cursor, "data", "GET", "/projects/@me/votes", callback);
+  fetch_paginated("data", "GET", "/projects/@me/votes?cursor=" + cursor,
+                  callback);
 }
 
 void project_client::get_vote(
@@ -436,7 +483,7 @@ void project_client::get_vote(
       break;
   }
 
-  fetch_json(std::shared_ptr<http_request>{new http_request{
+  fetch_json(http_request::create(
       "GET", "/projects/@me/votes/" + user_id + "?source=" + source_string,
       [callback](const topgg::http_response_variant& response_variant) {
         _TOPGG_UNWRAP_VARIANT(callback, response_variant, {
@@ -465,7 +512,7 @@ void project_client::get_vote(
             callback(error);
           }
         });
-      }}});
+      }));
 }
 
 void base_application_client::get_projects(
@@ -473,9 +520,15 @@ void base_application_client::get_projects(
   fetch_paginated("projects", "GET", "/projects", callback);
 }
 
+void base_application_client::get_projects(
+    const std::string& cursor,
+    const topgg::paginated_callback<topgg::partial_project>& callback) {
+  fetch_paginated("projects", "GET", "/projects?cursor=" + cursor, callback);
+}
+
 void base_application_client::get_project(
     const uint64_t id, const topgg::callback<topgg::project>& callback) {
-  fetch_simple("GET", "/projects/" + id, callback);
+  fetch_simple("GET", "/projects/" + std::to_string(id), callback);
 }
 
 void base_application_client::edit_project(
@@ -496,7 +549,8 @@ void base_application_client::edit_project(
     body["headline"] = headline.m_json;
     body["page_content"] = page_content.m_json;
 
-    fetch_empty("PATCH", "/projects/" + id, callback, body.dump());
+    fetch_empty("PATCH", "/projects/" + std::to_string(id), callback,
+                body.dump());
   }
 }
 
@@ -574,10 +628,11 @@ void base_application_client::get_votes(
 }
 
 void base_application_client::get_votes(
-    const uint64_t id, const topgg::paginated_result<topgg::vote>& cursor,
+    const uint64_t id, const std::string& cursor,
     const topgg::paginated_callback<topgg::vote>& callback) {
-  fetch_paginated(cursor, "data", "GET",
-                  "/projects/" + std::to_string(id) + "/votes", callback);
+  fetch_paginated("data", "GET",
+                  "/projects/" + std::to_string(id) + "/votes?cursor=" + cursor,
+                  callback);
 }
 
 void base_application_client::get_vote(
@@ -595,7 +650,7 @@ void base_application_client::get_vote(
       break;
   }
 
-  fetch_json(std::shared_ptr<http_request>{new http_request{
+  fetch_json(http_request::create(
       "GET",
       "/projects/" + std::to_string(id) + "/votes/" + user_id +
           "?source=" + source_string,
@@ -626,7 +681,7 @@ void base_application_client::get_vote(
             callback(error);
           }
         });
-      }}});
+      }));
 }
 
 void base_application_client::get_integrations(
@@ -685,7 +740,7 @@ void base_application_client::delete_webhook(
 void base_application_client::rotate_webhook_secret(
     const uint64_t project_id, const uint64_t webhook_id,
     const topgg::callback<std::string>& callback) {
-  fetch_json(std::shared_ptr<http_request>{new http_request{
+  fetch_json(http_request::create(
       "POST",
       "/projects/" + std::to_string(project_id) + "/webhooks/" +
           std::to_string(webhook_id) + "/rotate",
@@ -705,7 +760,7 @@ void base_application_client::rotate_webhook_secret(
             callback(error);
           }
         });
-      }}});
+      }));
 }
 
 void base_application_client::test_webhook(
@@ -721,39 +776,36 @@ void oauth2_url::exchange(const std::string& code,
                           const topgg::callback<oauth2_session>& callback_) {
   std::string body{"grant_type=authorization_code&client_id="};
 
-  body += m_oauth2->m_client_id +
+  body += std::to_string(m_oauth2->m_client_id) +
           "&client_secret=" + m_oauth2->m_client_secret +
           "&code=" + topgg::_url_encode(code) +
           "&redirect_uri=" + topgg::_url_encode(m_oauth2->m_redirect_uri) +
           "&code_verifier=" + topgg::_url_encode(code_verifier);
 
-  m_oauth2->m_http.safe_submit(
-      std::shared_ptr<http_request>{new topgg::http_request{
-          "POST", "/oauth2/token",
-          [this,
-           callback_](const topgg::http_response_variant& response_variant) {
-            _TOPGG_UNWRAP_VARIANT(callback_, response_variant, {
-              try {
-                const auto& response{
-                    std::get<topgg::http_response>(response_variant)};
+  m_oauth2->m_http.safe_submit(topgg::http_request::create(
+      "POST", "/oauth2/token",
+      [this, callback_](const topgg::http_response_variant& response_variant) {
+        _TOPGG_UNWRAP_VARIANT(callback_, response_variant, {
+          try {
+            const auto& response{
+                std::get<topgg::http_response>(response_variant)};
 
-                if (response.status >= 400) {
-                  callback_(topgg::request_exception::parse(response));
-                } else {
-                  const auto json{nlohmann::json::parse(response.body)};
+            if (response.status >= 400) {
+              callback_(topgg::request_exception::parse(response));
+            } else {
+              const auto json{nlohmann::json::parse(response.body)};
 
-                  callback_(topgg::oauth2_session{
-                      json["access_token"].template get<std::string>(),
-                      json["refresh_token"].template get<std::string>(),
-                      time(nullptr) +
-                          json["expires_in"].template get<time_t>()});
-                }
-              } catch (const nlohmann::json::exception& error) {
-                callback_(error);
-              }
-            });
-          },
-          TOPGG_CT_APPLICATION_X_WWW_FORM_URLENCODED, body}});
+              callback_(topgg::oauth2_session{
+                  json["access_token"].template get<std::string>(),
+                  json["refresh_token"].template get<std::string>(),
+                  time(nullptr) + json["expires_in"].template get<time_t>()});
+            }
+          } catch (const nlohmann::json::exception& error) {
+            callback_(error);
+          }
+        });
+      },
+      TOPGG_CT_APPLICATION_X_WWW_FORM_URLENCODED, body));
 }
 
 oauth2::oauth2(const uint64_t client_id, const std::string& client_secret,
@@ -876,38 +928,48 @@ oauth2::~oauth2() {
 
 void oauth2_http_provider::ensure_session(
     const topgg::empty_callback& callback_) {
+#ifndef TOPGG_TEST
+  if (!m_session.has_expired()) {
+    m_oauth2->m_http.dispatch<std::monostate>(callback_, std::monostate{});
+
+    return;
+  }
+#endif
+
   std::string body{"grant_type=refresh_token&client_id="};
 
   {
     std::shared_lock guard{m_token_mutex};
 
-    body += m_oauth2->m_client_id +
+    body += std::to_string(m_oauth2->m_client_id) +
             "&client_secret=" + m_oauth2->m_client_secret +
             "&refresh_token=" + m_session.refresh_token;
   };
 
-  m_oauth2->m_http.safe_submit(
-      std::shared_ptr<http_request>{new topgg::http_request{
-          "POST", "/oauth2/token",
-          [this,
-           callback_](const topgg::http_response_variant& response_variant) {
-            _TOPGG_UNWRAP_VARIANT(callback_, response_variant, {
-              try {
-                const auto& response{std::get<http_response>(response_variant)};
-                const auto json{nlohmann::json::parse(response.body)};
+  m_oauth2->m_http.safe_submit(topgg::http_request::create(
+      "POST", "/oauth2/token",
+      [this, callback_](const topgg::http_response_variant& response_variant) {
+        _TOPGG_UNWRAP_VARIANT(callback_, response_variant, {
+          try {
+            const auto& response{std::get<http_response>(response_variant)};
+            const auto json{nlohmann::json::parse(response.body)};
 
-                std::unique_lock guard{m_token_mutex};
+            {
+              std::unique_lock guard{m_token_mutex};
 
-                m_session = topgg::oauth2_session{
-                    json["access_token"].template get<std::string>(),
-                    json["refresh_token"].template get<std::string>(),
-                    time(nullptr) + json["expires_in"].template get<time_t>()};
-              } catch (const nlohmann::json::exception& error) {
-                callback_(error);
-              }
-            });
-          },
-          TOPGG_CT_APPLICATION_X_WWW_FORM_URLENCODED, body}});
+              m_session = topgg::oauth2_session{
+                  json["access_token"].template get<std::string>(),
+                  json["refresh_token"].template get<std::string>(),
+                  time(nullptr) + json["expires_in"].template get<time_t>()};
+            };
+
+            callback_(std::monostate{});
+          } catch (const nlohmann::json::exception& error) {
+            callback_(error);
+          }
+        });
+      },
+      TOPGG_CT_APPLICATION_X_WWW_FORM_URLENCODED, body));
 }
 
 std::string oauth2_http_provider::get_token() {
@@ -966,31 +1028,30 @@ void oauth2_client::revoke_token(const topgg::empty_callback& callback) {
   {
     std::shared_lock guard{m_token_mutex};
 
-    body += m_oauth2->m_client_id +
+    body += std::to_string(m_oauth2->m_client_id) +
             "&client_secret=" + m_oauth2->m_client_secret +
             "&token=" + m_session.refresh_token;
   };
 
-  m_oauth2->m_http.safe_submit(
-      std::shared_ptr<http_request>{new topgg::http_request{
-          "POST", "/oauth2/revoke",
-          [callback](const topgg::http_response_variant& response_variant) {
-            _TOPGG_UNWRAP_VARIANT(callback, response_variant, {
-              try {
-                const auto& response{
-                    std::get<topgg::http_response>(response_variant)};
+  m_oauth2->m_http.safe_submit(topgg::http_request::create(
+      "POST", "/oauth2/revoke",
+      [callback](const topgg::http_response_variant& response_variant) {
+        _TOPGG_UNWRAP_VARIANT(callback, response_variant, {
+          try {
+            const auto& response{
+                std::get<topgg::http_response>(response_variant)};
 
-                if (response.status >= 400) {
-                  callback(topgg::request_exception::parse(response));
-                } else {
-                  callback(std::monostate{});
-                }
-              } catch (const nlohmann::json::exception& error) {
-                callback(error);
-              }
-            });
-          },
-          TOPGG_CT_APPLICATION_X_WWW_FORM_URLENCODED, body}});
+            if (response.status >= 400) {
+              callback(topgg::request_exception::parse(response));
+            } else {
+              callback(std::monostate{});
+            }
+          } catch (const nlohmann::json::exception& error) {
+            callback(error);
+          }
+        });
+      },
+      TOPGG_CT_APPLICATION_X_WWW_FORM_URLENCODED, body));
 }
 
 topgg::webhooks::payload topgg::webhooks::parse(const std::string& body) {
@@ -1017,9 +1078,7 @@ topgg::webhooks::verifier::verifier() {
     throw topgg::exception::ssl("Unable to create HMAC context");
   }
 
-  char sha256[] = "SHA256";
-
-  m_params[0] = OSSL_PARAM_construct_utf8_string("digest", sha256, 0);
+  m_params[0] = OSSL_PARAM_construct_utf8_string("digest", g_sha256, 0);
   m_params[1] = OSSL_PARAM_construct_end();
 }
 
@@ -1051,9 +1110,14 @@ bool topgg::webhooks::verifier::verify(const std::string& secret,
     int64_t signature_timestamp{
         std::stoll(signature_timestamp_text, &signature_timestamp_pos)};
 
+#ifdef TOPGG_TEST
+    constexpr int64_t now{1796226020};
+#else
+    const auto now{static_cast<int64_t>(time(nullptr))};
+#endif
+
     if (signature_timestamp_pos != signature_timestamp_text.size() ||
-        (abs(static_cast<int64_t>(time(nullptr)) - signature_timestamp) >
-         300)) {
+        (abs(now - signature_timestamp) > 300)) {
       return false;
     }
 
@@ -1076,7 +1140,7 @@ bool topgg::webhooks::verifier::verify(const std::string& secret,
     std::vector<uint8_t> hmac(hmac_length);
 
     {
-      std::lock_guard guard_{m_mutex};
+      std::lock_guard guard{m_mutex};
 
       if (EVP_MAC_init(m_mac_context,
                        reinterpret_cast<const unsigned char*>(secret.c_str()),

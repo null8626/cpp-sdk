@@ -3,16 +3,17 @@
 #include <topgg/topgg.h>
 
 #include <BS_thread_pool.hpp>
-#include <memory>
 #include <shared_mutex>
 
 #ifndef TOPGG_BASE_URL
 #define TOPGG_BASE_URL "https://top.gg/api/v1"
 #endif
 
-#define TOPGG_CT_APPLICATION_JSON "Content-Type: application/json"
+#define TOPGG_CT(ct) "Content-Type: " ct
+
+#define TOPGG_CT_APPLICATION_JSON TOPGG_CT("application/json")
 #define TOPGG_CT_APPLICATION_X_WWW_FORM_URLENCODED \
-  "Content-Type: application/x-www-form-urlencoded"
+  TOPGG_CT("application/x-www-form-urlencoded")
 
 #define _TOPGG_UNWRAP_VARIANT(callback, response_variant, ...)              \
   if (std::holds_alternative<topgg::request_exception>(response_variant)) { \
@@ -60,7 +61,7 @@ using http_response_variant =
     std::variant<exception, request_exception, nlohmann::json::exception,
                  http_response>;
 
-class http_request : private std::enable_shared_from_this<http_request> {
+class http_request {
   using callback = std::function<void(const http_response_variant&)>;
 
   CURL* m_curl{nullptr};
@@ -75,12 +76,14 @@ class http_request : private std::enable_shared_from_this<http_request> {
   std::optional<uint32_t> m_retry_after{};
   std::string m_response_body{};
 
-  http_request(const char* method, const std::string& path,
-               const http_request::callback& callback,
-               const char* content_type = TOPGG_CT_APPLICATION_JSON,
-               const std::string& body = "");
+  http_request(const std::string& path, const http_request::callback& callback,
+               const std::string& body);
 
-  void unref();
+  static http_request* create(
+      const char* method, const std::string& path,
+      const http_request::callback& callback,
+      const char* content_type = TOPGG_CT_APPLICATION_JSON,
+      const std::string& body = "");
 
   void set_token(const std::string& token);
 
@@ -115,17 +118,16 @@ class http_client {
   CURLM* m_client{nullptr};
   std::thread m_event_loop_thread{};
   std::mutex m_queued_requests_mutex{};
-  std::vector<std::shared_ptr<http_request>> m_queued_requests{};
-  std::vector<std::shared_ptr<http_request>> m_pending_requests{};
+  std::vector<http_request*> m_queued_requests{};
   BS::thread_pool<> m_callback_thread_pool{};
 
   http_client();
 
   void event_loop();
 
-  void submit(const std::shared_ptr<http_request>& request);
+  void submit(http_request* request);
 
-  void safe_submit(const std::shared_ptr<http_request>& request);
+  void safe_submit(http_request* request);
 
   template <class T, class C, class A>
   inline void dispatch(const C& callback, const A& args) {
@@ -180,10 +182,11 @@ class direct_http_provider : protected http_provider {
 class base_client {
   http_provider* m_provider{nullptr};
 
-  void fetch_json(const std::shared_ptr<http_request>& request);
+  void fetch_json(http_request* request);
 
  protected:
-  inline base_client(http_provider* provider) : m_provider(provider) {}
+  inline constexpr base_client(http_provider* provider)
+      : m_provider(provider) {}
 
   template <class T>
   bool enforce_constraints(const locale_map& map, const uint16_t minimum,
@@ -210,7 +213,7 @@ class base_client {
   void fetch_simple(const char* method, const std::string& path,
                     const callback<T>& callback_,
                     const std::string& body = "") {
-    fetch_json(std::shared_ptr<http_request>{new http_request{
+    fetch_json(http_request::create(
         method, path,
         [callback_](const http_response_variant& response_variant) {
           _TOPGG_UNWRAP_VARIANT(callback_, response_variant, {
@@ -227,14 +230,14 @@ class base_client {
             }
           });
         },
-        TOPGG_CT_APPLICATION_JSON, body}});
+        TOPGG_CT_APPLICATION_JSON, body));
   }
 
   template <class T>
   void fetch_paginated(const char* key, const char* method,
                        const std::string& path,
                        const paginated_callback<T>& callback) {
-    fetch_json(std::shared_ptr<http_request>{new http_request{
+    fetch_json(http_request::create(
         method, path,
         [key, callback](const http_response_variant& response_variant) {
           _TOPGG_UNWRAP_VARIANT(callback, response_variant, {
@@ -251,19 +254,7 @@ class base_client {
               callback(error);
             }
           });
-        }}});
-  }
-
-  template <class T>
-  void fetch_paginated(const paginated_result<T>& cursor_, const char* key,
-                       const char* method, const std::string& path,
-                       const paginated_callback<T>& callback) {
-    if (cursor_.is_last()) {
-      fetch_paginated(key, method, path + "?cursor=" + cursor_.cursor(),
-                      callback);
-    } else {
-      callback(paginated_result<T>::empty());
-    }
+        }));
   }
 
   void fetch_empty(const char* method, const std::string& path,
@@ -274,7 +265,7 @@ class base_client {
   void fetch_vector(const char* method, const std::string& path,
                     const callback<std::vector<T>>& callback,
                     const std::string& body = "") {
-    fetch_json(std::shared_ptr<http_request>{new http_request{
+    fetch_json(http_request::create(
         method, path,
         [callback](const http_response_variant& response_variant) {
           _TOPGG_UNWRAP_VARIANT(callback, response_variant, {
@@ -298,7 +289,7 @@ class base_client {
             }
           });
         },
-        TOPGG_CT_APPLICATION_JSON, body}});
+        TOPGG_CT_APPLICATION_JSON, body));
   }
 
  public:
@@ -431,7 +422,7 @@ struct project_client : private direct_http_provider, private base_client {
    * @param callback The API call's callback function.
    * @since 2.0.0
    */
-  void get_votes(const paginated_result<vote>& cursor,
+  void get_votes(const std::string& cursor,
                  const paginated_callback<vote>& callback);
 
   /**
@@ -456,7 +447,7 @@ struct project_client : private direct_http_provider, private base_client {
  */
 class base_application_client : private base_client {
  protected:
-  inline base_application_client(http_provider* provider)
+  inline constexpr base_application_client(http_provider* provider)
       : base_client(provider) {}
 
  public:
@@ -469,6 +460,16 @@ class base_application_client : private base_client {
    * @since 2.0.0
    */
   void get_projects(const paginated_callback<partial_project>& callback);
+
+  /**
+   * @brief Fetches the projects the current credential covers.
+   *
+   * @param cursor The cursor frame of reference.
+   * @param callback The API call's callback function.
+   * @since 2.0.0
+   */
+  void get_projects(const std::string& cursor,
+                    const paginated_callback<partial_project>& callback);
 
   /**
    * @brief Fetches the project associated with the current token.
@@ -588,7 +589,7 @@ class base_application_client : private base_client {
    * @param callback The API call's callback function.
    * @since 2.0.0
    */
-  void get_votes(const uint64_t id, const paginated_result<vote>& cursor,
+  void get_votes(const uint64_t id, const std::string& cursor,
                  const paginated_callback<vote>& callback);
 
   /**

@@ -2,4 +2,8 @@
 build/
 docs/*.bak
 docs/html/
-include/httplib.h
+tests/cert.pem
+tests/key.pem
+tests/build/
+tests/include/topgg_tests/certs.h
+tests/include/topgg_tests/mocks.h

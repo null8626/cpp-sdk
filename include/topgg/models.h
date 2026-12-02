@@ -84,8 +84,6 @@ class partial_project {
   partial_project(const nlohmann::json& j);
 
  public:
-  partial_project() = delete;
-
   /**
    * @brief The project's Top.gg ID.
    *
@@ -133,8 +131,6 @@ class project {
   project(const nlohmann::json& j);
 
  public:
-  project() = delete;
-
   /**
    * @brief The project's Top.gg ID.
    *
@@ -413,8 +409,6 @@ class discord_bot_metrics : public metrics {
   nlohmann::json to_json() const override;
 
  public:
-  discord_bot_metrics() = delete;
-
   /**
    * @brief Creates a Discord bot's metrics instance.
    *
@@ -469,8 +463,6 @@ class discord_server_metrics : public metrics {
   nlohmann::json to_json() const override;
 
  public:
-  discord_server_metrics() = delete;
-
   /**
    * @brief Creates a Discord server's metrics instance.
    *
@@ -520,8 +512,6 @@ class roblox_game_metrics : public metrics {
   nlohmann::json to_json() const override;
 
  public:
-  roblox_game_metrics() = delete;
-
   /**
    * @brief Creates a Roblox game's metrics instance.
    *
@@ -582,6 +572,9 @@ class timestamped_metrics {
    * @since 2.0.0
    */
   inline void clear() { m_json.clear(); }
+
+  friend struct project_client;
+  friend class base_application_client;
 };
 
 /**
@@ -594,8 +587,6 @@ class partial_vote {
   partial_vote(const nlohmann::json& j);
 
  public:
-  partial_vote() = delete;
-
   /**
    * @brief The vote's weight (1 normally, 2 during weekend multiplier.)
    *
@@ -661,8 +652,6 @@ class vote : public partial_vote {
   vote(const nlohmann::json& j);
 
  public:
-  vote() = delete;
-
   /**
    * @brief The voter's Top.gg ID.
    *
@@ -689,8 +678,6 @@ class integration {
   integration(const nlohmann::json& j);
 
  public:
-  integration() = delete;
-
   /**
    * @brief The integration's Top.gg ID.
    *
@@ -749,7 +736,15 @@ struct base_webhook {
    */
   std::string url{};
 
-  base_webhook() = default;
+  /**
+   * @brief Creates the base webhook.
+   *
+   * @param label_ The webhook's label.
+   * @param url_ The webhook's URL.
+   * @since 2.0.0
+   */
+  inline base_webhook(const std::string& label_, const std::string& url_)
+      : label(label_), url(url_) {}
 
  protected:
   base_webhook(const nlohmann::json& j);
@@ -764,8 +759,6 @@ class webhook : public base_webhook {
   webhook(const nlohmann::json& j);
 
  public:
-  webhook() = delete;
-
   /**
    * @brief The webhook's Top.gg ID.
    *
@@ -813,8 +806,6 @@ class user {
   user(const nlohmann::json& j);
 
  public:
-  user() = delete;
-
   /**
    * @brief The user's Top.gg ID.
    *
@@ -883,8 +874,6 @@ class user_project : public partial_project {
   user_project(const nlohmann::json& j);
 
  public:
-  user_project() = delete;
-
   /**
    * @brief The project's headline.
    *
@@ -908,8 +897,6 @@ class user_project : public partial_project {
  * @since 2.0.0
  */
 struct project_submission {
-  project_submission() = delete;
-
   inline project_submission(const platform& platform_,
                             const project_type& type_,
                             const std::string& platform_id_,

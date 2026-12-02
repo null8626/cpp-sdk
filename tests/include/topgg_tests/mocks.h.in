@@ -1,0 +1,4 @@
+#pragma once
+
+namespace topgg::tests {@TOPGG_EMBEDDED_MOCK_VARIABLES@
+};
