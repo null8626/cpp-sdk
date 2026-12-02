@@ -106,7 +106,7 @@ class http_request {
 
   friend class base_client;
   friend class base_application_client;
-  friend class http_client;  // OK
+  friend class http_client;
   friend class oauth2_client;
   friend class oauth2_http_provider;
   friend class oauth2_url;
@@ -140,7 +140,7 @@ class http_client {
 
   friend class base_client;
   friend class base_application_client;
-  friend class direct_http_provider;  // OK
+  friend class direct_http_provider;
   friend class oauth2;
   friend class oauth2_client;
   friend class oauth2_http_provider;
@@ -883,7 +883,7 @@ class oauth2 {
   ~oauth2();
 
   friend class oauth2_client;
-  friend class oauth2_http_provider;  // OK
+  friend class oauth2_http_provider;
   friend class oauth2_url;
 };
 

@@ -28,7 +28,7 @@ class exception : public std::runtime_error {
   friend time_t _from_time_string(const std::string& timestamp);
   friend std::string _random_string();
   friend webhooks::payload webhooks::parse(const std::string& body);
-  friend class http_client;  // OK
+  friend class http_client;
   friend class http_request;
   friend class locale_map;
   friend class oauth2;
@@ -84,7 +84,7 @@ class request_exception : public exception {
    */
   std::optional<std::string> code{};
 
-  friend class base_client;  // OK
+  friend class base_client;
   friend class base_application_client;
   friend class oauth2_client;
   friend class oauth2_http_provider;
