@@ -56,10 +56,9 @@ if(TOPGG_TEST)
 target_compile_definitions(topgg PUBLIC TOPGG_TEST)
 endif()
 
-find_library(OPENSSL_LIBRARY REQUIRED NAMES ssl)
 find_library(CRYPTO_LIBRARY REQUIRED NAMES crypto)
-find_path(OPENSSL_INCLUDE_DIR NAMES openssl/ssl.h HINTS include)
+find_path(CRYPTO_INCLUDE_DIR NAMES openssl/crypto.h HINTS include)
 find_package(CURL REQUIRED)
 
-target_include_directories(topgg PUBLIC ${CMAKE_CURRENT_LIST_DIR}/include ${OPENSSL_INCLUDE_DIR} ${CURL_INCLUDE_DIR})
-target_link_libraries(topgg PRIVATE CURL::libcurl ${OPENSSL_LIBRARY} ${CRYPTO_LIBRARY})
+target_include_directories(topgg PUBLIC ${CMAKE_CURRENT_LIST_DIR}/include ${CRYPTO_INCLUDE_DIR} ${CURL_INCLUDE_DIR})
+target_link_libraries(topgg PRIVATE CURL::libcurl ${CRYPTO_LIBRARY})

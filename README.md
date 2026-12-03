@@ -15,9 +15,8 @@ The community-maintained C++17 SDK for Top.gg.
 First off, make sure you have prepared the following dependencies:
 
 - [libcurl](https://curl.se/libcurl)
-- [libssl](https://github.com/openssl/openssl)
 - [libcrypto](https://github.com/openssl/openssl)
-- [openssl](https://github.com/openssl/openssl) (CLI; unit tests only)
+- [openssl](https://github.com/openssl/openssl) (both library and CLI; unit tests only)
 - [googletest](https://github.com/google/googletest) (unit tests only)
 
 Afterwards, you can start by cloning the git repository like so:
@@ -30,14 +29,14 @@ $ git submodule update --init --recursive
 
 The SDK's CMake options is as follows:
 
-| Option name                       | Description                                                               | Default                                       |
-| --------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------- |
-| `CMAKE_BUILD_TYPE`                | The output build type.                                                    | *empty*                                       |
-| `BUILD_SHARED_LIBS`               | Build shared libraries.                                                   | `ON`                                          |
-| `TOPGG_BASE_URL`                  | The Top.gg API base URL to use.                                           | `https://top.gg/api/v1`                       |
-| `CURL_INCLUDE_DIR`                | libcurl's include directory.                                              | *based on `find_path(... openssl/ssl.h ...)`* |
-| `OPENSSL_INCLUDE_DIR`             | OpenSSL's include directory.                                              | *based on `find_package(CURL ...)`*           |
-| `GTEST_INCLUDE_DIR`               | googletest's include directory. Unused outside of the `tests/` directory. | *based on `find_package(GTest ...)`*          |
+| Option name                       | Description                                                               | Default                                          |
+| --------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ |
+| `CMAKE_BUILD_TYPE`                | The output build type.                                                    | *empty*                                          |
+| `BUILD_SHARED_LIBS`               | Build shared libraries.                                                   | `ON`                                             |
+| `TOPGG_BASE_URL`                  | The Top.gg API base URL to use.                                           | `https://top.gg/api/v1`                          |
+| `CURL_INCLUDE_DIR`                | libcurl's include directory.                                              | *based on `find_package(CURL ...)`*              |
+| `CRYPTO_INCLUDE_DIR`              | libcrypto's include directory.                                            | *based on `find_path(... openssl/crypto.h ...)`* |
+| `GTEST_INCLUDE_DIR`               | googletest's include directory. Unused outside of the `tests/` directory. | *based on `find_package(GTest ...)`*             |
 ### Linux (Ubuntu or Debian)
 
 ```sh

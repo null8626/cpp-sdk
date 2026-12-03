@@ -242,7 +242,7 @@ bool http_client::try_restart(const CURLMcode code) {
               CURLE_OK &&
           request != nullptr) {
         m_callback_thread_pool.detach_task([request, code]() {
-          request->dispatch_variant(topgg::request_exception::curlm(code));
+          request->dispatch_variant(topgg::exception::curlm(code));
 
           delete request;
         });
@@ -277,7 +277,7 @@ HTTP_CLIENT_EVENT_LOOP:
 
     if ((code = curl_multi_add_handle(m_client, request->m_curl)) != CURLM_OK) {
       m_callback_thread_pool.detach_task([request, code]() {
-        request->dispatch_variant(topgg::request_exception::curlm(code));
+        request->dispatch_variant(topgg::exception::curlm(code));
 
         delete request;
       });
@@ -300,7 +300,7 @@ HTTP_CLIENT_EVENT_LOOP:
           if (message->data.result != CURLE_OK) {
             m_callback_thread_pool.detach_task(
                 [request, code = message->data.result]() {
-                  request->dispatch_variant(topgg::request_exception::curle(
+                  request->dispatch_variant(topgg::exception::curle(
                       code, request->m_curl_error_details));
 
                   delete request;
@@ -344,9 +344,13 @@ HTTP_CLIENT_EVENT_LOOP:
       if (curl_easy_getinfo(stragglers[i], CURLINFO_PRIVATE, &request) ==
               CURLE_OK &&
           request != nullptr) {
-        curl_multi_remove_handle(m_client, stragglers[i]);
+        m_callback_thread_pool.detach_task([request]() {
+          request->dispatch_variant(topgg::exception{"libcurl client closed"});
 
-        delete request;
+          delete request;
+        });
+
+        curl_multi_remove_handle(m_client, stragglers[i]);
       }
     }
 
