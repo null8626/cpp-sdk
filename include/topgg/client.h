@@ -309,7 +309,8 @@ class base_client {
  *
  * @since 2.0.0
  */
-struct project_client final : private direct_http_provider, private base_client {
+struct project_client final : private direct_http_provider,
+                              private base_client {
   project_client() = delete;
 
   /**
