@@ -16,11 +16,9 @@ class base_fixture : public testing::Test {
 
  public:
   inline void done() {
-    {
-      std::lock_guard<std::mutex> guard{m_mutex};
+    std::lock_guard<std::mutex> guard{m_mutex};
 
-      m_ready = true;
-    }
+    m_ready = true;
 
     m_condvar.notify_one();
   }
