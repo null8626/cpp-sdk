@@ -209,7 +209,7 @@ user::user(const nlohmann::json& j) {
 user_project::user_project(const nlohmann::json& j) : partial_project(j) {
   headline = j["headline"].template get<std::string>();
 
-  const auto review_status_{j["review_status"].template get<std::string>()};
+  const auto review_status_ = j["review_status"].template get<std::string>();
 
   if (review_status_ == "draft") {
     this->review_status = review_status::rs_draft;

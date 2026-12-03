@@ -77,7 +77,7 @@ request_exception request_exception::parse(
   }
 
   if (key != nullptr) {
-    const auto code_{j[key].template get<std::string>()};
+    const auto code_ = j[key].template get<std::string>();
 
     message.append(" (");
     message.append(code_);
@@ -87,8 +87,8 @@ request_exception request_exception::parse(
   }
 
   if (j.contains("title") && j.contains("detail")) {
-    const auto title_{j["title"].template get<std::string>()};
-    const auto detail_{j["detail"].template get<std::string>()};
+    const auto title_ = j["title"].template get<std::string>();
+    const auto detail_ = j["detail"].template get<std::string>();
 
     message = title_ + " (" + detail_ + ")";
 

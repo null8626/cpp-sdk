@@ -586,7 +586,7 @@ void project_client::get_vote(
               callback(error);
             } else {
               callback(std::optional{
-                  topgg::partial_vote{nlohmann::json::parse(response.body)}});
+                  topgg::partial_vote(nlohmann::json::parse(response.body))});
             }
           } catch (const nlohmann::json::exception& error) {
             callback(error);
@@ -755,7 +755,7 @@ void base_application_client::get_vote(
               callback(error);
             } else {
               callback(std::optional{
-                  topgg::partial_vote{nlohmann::json::parse(response.body)}});
+                  topgg::partial_vote(nlohmann::json::parse(response.body))});
             }
           } catch (const nlohmann::json::exception& error) {
             callback(error);
@@ -832,7 +832,7 @@ void base_application_client::rotate_webhook_secret(
             if (response.status >= 400) {
               callback(topgg::request_exception::parse(response));
             } else {
-              const auto json{nlohmann::json::parse(response.body)};
+              const auto json = nlohmann::json::parse(response.body);
 
               callback(json["secret"].template get<std::string>());
             }
@@ -873,7 +873,7 @@ void oauth2_url::exchange(const std::string& code,
             if (response.status >= 400) {
               callback_(topgg::request_exception::parse(response));
             } else {
-              const auto json{nlohmann::json::parse(response.body)};
+              const auto json = nlohmann::json::parse(response.body);
 
               callback_(topgg::oauth2_session{
                   json["access_token"].template get<std::string>(),
@@ -1032,7 +1032,7 @@ void oauth2_http_provider::ensure_session(
         _TOPGG_UNWRAP_VARIANT(callback_, response_variant, {
           try {
             const auto& response{std::get<http_response>(response_variant)};
-            const auto json{nlohmann::json::parse(response.body)};
+            const auto json = nlohmann::json::parse(response.body);
 
             {
               std::unique_lock guard{m_token_mutex};
@@ -1135,9 +1135,9 @@ void oauth2_client::revoke_token(const topgg::empty_callback& callback) {
 }
 
 topgg::webhooks::payload topgg::webhooks::parse(const std::string& body) {
-  const auto json{nlohmann::json::parse(body)};
-  const auto type{json["type"].template get<std::string>()};
-  const auto data{json["data"]};
+  const auto json = nlohmann::json::parse(body);
+  const auto type = json["type"].template get<std::string>();
+  const auto data = json["data"];
 
   if (type == "vote.create") {
     return topgg::webhooks::vote_create{data};

@@ -227,7 +227,7 @@ class base_client {
               if (response.status >= 400) {
                 callback_(request_exception::parse(response));
               } else {
-                callback_(T{nlohmann::json::parse(response.body)});
+                callback_(T(nlohmann::json::parse(response.body)));
               }
             } catch (const nlohmann::json::exception& error) {
               callback_(error);
@@ -279,11 +279,11 @@ class base_client {
               if (response.status >= 400) {
                 callback(request_exception::parse(response));
               } else {
-                const auto json{nlohmann::json::parse(response.body)};
+                const auto json = nlohmann::json::parse(response.body);
                 std::vector<T> output{};
 
-                for (const auto& project : json) {
-                  output.push_back(T{project});
+                for (const auto& element : json) {
+                  output.push_back(T{element});
                 }
 
                 callback(output);
