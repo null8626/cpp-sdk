@@ -309,7 +309,7 @@ class base_client {
  *
  * @since 2.0.0
  */
-struct project_client : private direct_http_provider, private base_client {
+struct project_client final : private direct_http_provider, private base_client {
   project_client() = delete;
 
   /**
@@ -713,8 +713,8 @@ class base_application_client : private base_client {
  *
  * @since 2.0.0
  */
-struct application_client : private direct_http_provider,
-                            public base_application_client {
+struct application_client final : private direct_http_provider,
+                                  public base_application_client {
   application_client() = delete;
 
   /**
@@ -765,6 +765,8 @@ struct oauth2_session {
     return time(nullptr) >= expires_at;
   }
 };
+
+class oauth2;
 
 /**
  * @brief An oauth2 URL.
@@ -915,8 +917,8 @@ class oauth2_http_provider : protected http_provider {
  *
  * @since 2.0.0
  */
-class oauth2_client : private oauth2_http_provider,
-                      public base_application_client {
+class oauth2_client final : private oauth2_http_provider,
+                            public base_application_client {
   inline oauth2_client(oauth2* oauth2, const oauth2_session& session)
       : oauth2_http_provider(oauth2, session),
         base_application_client(static_cast<http_provider*>(this)) {}

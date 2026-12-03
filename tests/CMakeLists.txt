@@ -86,8 +86,3 @@ find_package(GTest REQUIRED)
 
 target_include_directories(topgg_tests PUBLIC ${CMAKE_CURRENT_LIST_DIR}/include ${CMAKE_CURRENT_LIST_DIR}/../include ${GTEST_INCLUDE_DIR})
 target_link_libraries(topgg_tests PRIVATE topgg CURL::libcurl ${OPENSSL_LIBRARY} ${CRYPTO_LIBRARY} GTest::gtest GTest::gtest_main)
-
-add_custom_command(TARGET topgg_tests POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:topgg_tests> $<TARGET_FILE_DIR:topgg_tests>
-  COMMAND_EXPAND_LISTS
-)

@@ -36,7 +36,6 @@
 #define TOPGG_VERSION_PATCH (TOPGG_VERSION & 0xff)
 
 // clang-format off
-#include <topgg/debug.h>
 #include <topgg/models.h>
 #include <topgg/util.h>
 #include <topgg/webhooks/models.h>

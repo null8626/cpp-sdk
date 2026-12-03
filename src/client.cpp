@@ -864,7 +864,7 @@ void oauth2_url::exchange(const std::string& code,
 
   m_oauth2->m_http.safe_submit(topgg::http_request::create(
       "POST", "/oauth2/token",
-      [this, callback_](const topgg::http_response_variant& response_variant) {
+      [callback_](const topgg::http_response_variant& response_variant) {
         _TOPGG_UNWRAP_VARIANT(callback_, response_variant, {
           try {
             const auto& response{
