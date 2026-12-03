@@ -29,7 +29,7 @@ class base_fixture : public testing::Test {
   inline void wait() {
     std::unique_lock<std::mutex> guard{m_mutex};
 
-    EXPECT_TRUE(m_condvar.wait_for(guard, std::chrono::milliseconds(1000),
+    EXPECT_TRUE(m_condvar.wait_for(guard, std::chrono::seconds(1),
                                    [this]() { return m_ready; }))
         << "Request timed out";
   }
