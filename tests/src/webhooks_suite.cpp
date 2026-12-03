@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2024-2026 null8626 & Top.gg
+
 #include <topgg_tests/topgg_tests.h>
 
 #define TOPGG_WEBHOOKS_SUITE(test_name) TEST(webhooks_suite, test_name)

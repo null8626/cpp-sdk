@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2024-2026 null8626 & Top.gg
+
 #include <topgg/topgg.h>
 
 #define _TOPGG_GENERATE_WIDGET_URL(endpoint, platform, type, id, hide_avatar) \
