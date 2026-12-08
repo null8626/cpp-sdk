@@ -212,7 +212,7 @@ class test {
 };
 
 /**
- * @brief A integration.create webhook payload that fires when a user visits
+ * @brief An integration.create webhook payload that fires when a user visits
  * your integration page on Top.gg and clicks the Connect button.
  *
  * @since 2.0.0
@@ -255,7 +255,7 @@ class integration_create {
 };
 
 /**
- * @brief A integration.delete webhook payload that fires when a user removes
+ * @brief An integration.delete webhook payload that fires when a user removes
  * the managed webhook from their dashboard.
  *
  * @since 2.0.0
