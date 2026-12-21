@@ -440,7 +440,7 @@ struct project_client final : private direct_http_provider,
    *
    * @param user_id The ID of the user to look up. The expected format depends
    * on the source parameter.
-   * @param source The ID type being provided.
+   * @param source The source platform of the provided user ID.
    * @param callback The API call's callback function.
    * @since 2.0.0
    */
@@ -608,7 +608,7 @@ class base_application_client : private base_client {
    * @param project_id The project's Top.gg ID.
    * @param user_id The ID of the user to look up. The expected format depends
    * on the source parameter.
-   * @param source The ID type being provided.
+   * @param source The source platform of the provided user ID.
    * @param callback The API call's callback function.
    * @since 2.0.0
    */
