@@ -557,11 +557,11 @@ void project_client::get_votes(
 }
 
 void project_client::get_vote(
-    const std::string& user_id, const topgg::user_source& source,
+    const std::string& user_id, const topgg::user_source& user_source,
     const topgg::callback<std::optional<topgg::partial_vote>>& callback) {
   std::string source_string{};
 
-  switch (source) {
+  switch (user_source) {
     case topgg::user_source::us_topgg:
       source_string = "topgg";
       break;
@@ -724,11 +724,11 @@ void base_application_client::get_votes(
 
 void base_application_client::get_vote(
     const uint64_t id, const std::string& user_id,
-    const topgg::user_source& source,
+    const topgg::user_source& user_source,
     const topgg::callback<std::optional<topgg::partial_vote>>& callback) {
   std::string source_string{};
 
-  switch (source) {
+  switch (user_source) {
     case topgg::user_source::us_topgg:
       source_string = "topgg";
       break;

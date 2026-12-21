@@ -439,12 +439,12 @@ struct project_client final : private direct_http_provider,
    * features.
    *
    * @param user_id The ID of the user to look up. The expected format depends
-   * on the source parameter.
-   * @param source The source platform of the provided user ID.
+   * on the user_source parameter.
+   * @param user_source_ The source platform of the provided user ID.
    * @param callback The API call's callback function.
    * @since 2.0.0
    */
-  void get_vote(const std::string& user_id, const user_source& source,
+  void get_vote(const std::string& user_id, const user_source& user_source_,
                 const callback<std::optional<partial_vote>>& callback);
 };
 
@@ -607,13 +607,13 @@ class base_application_client : private base_client {
    *
    * @param project_id The project's Top.gg ID.
    * @param user_id The ID of the user to look up. The expected format depends
-   * on the source parameter.
-   * @param source The source platform of the provided user ID.
+   * on the user_source parameter.
+   * @param user_source_ The source platform of the provided user ID.
    * @param callback The API call's callback function.
    * @since 2.0.0
    */
   void get_vote(const uint64_t project_id, const std::string& user_id,
-                const user_source& source,
+                const user_source& user_source_,
                 const callback<std::optional<partial_vote>>& callback);
 
   /**
